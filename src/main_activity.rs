@@ -39,6 +39,11 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_initNative
         .expect("Failed to ref activity");
 
     std::thread::spawn(move || {
+        // Keep this thread attached for its whole lifetime: `activity_ref` is
+        // the only GlobalRef here, and dropping it on a detached thread makes
+        // jni warn (and implicitly re-attach). The daemon attach is released
+        // automatically when the thread exits.
+        let _env = vm_arc.attach_current_thread_as_daemon();
         let _ = engine::ensure_loaded_from_thread(&vm_arc, &activity_ref);
     });
 }
@@ -70,7 +75,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_MainActivity_benchmarkN
     };
 
     std::thread::spawn(move || {
-        let mut env = match vm.attach_current_thread() {
+        let mut env = match vm.attach_current_thread_as_daemon() {
             Ok(e) => e,
             Err(_) => return,
         };

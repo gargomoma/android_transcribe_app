@@ -136,7 +136,7 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_LiveSubtitleService_ini
     });
 
     std::thread::spawn(move || {
-        let mut env = match vm.attach_current_thread() {
+        let mut env = match vm.attach_current_thread_as_daemon() {
             Ok(e) => e,
             Err(e) => {
                 log::error!("Subtitle worker failed to attach: {}", e);

@@ -64,6 +64,9 @@ pub fn init_session(env: JNIEnv, target: JObject) -> VoiceSessionState {
     let target_ref_clone = state.target_ref.clone();
 
     std::thread::spawn(move || {
+        // The loader may hold the last GlobalRef if the session is replaced
+        // before the load finishes.
+        let _env = vm_clone.attach_current_thread_as_daemon();
         let _ = engine::ensure_loaded_from_thread(&vm_clone, &target_ref_clone);
     });
 
@@ -179,6 +182,7 @@ pub fn start_recording(mut env: JNIEnv, state: &mut VoiceSessionState, auto_stop
                 let jvm = state.jvm.clone();
                 let target_ref = state.target_ref.clone();
                 std::thread::spawn(move || {
+                    let _env = jvm.attach_current_thread_as_daemon();
                     let _ = engine::ensure_loaded_from_thread(&jvm, &target_ref);
                 });
             }
@@ -251,7 +255,7 @@ pub fn stop_recording(mut env: JNIEnv, state: &mut VoiceSessionState) {
     notify_status(&mut env, target_ref.as_obj(), "Transcribing...");
 
     std::thread::spawn(move || {
-        let mut env = match jvm.attach_current_thread() {
+        let mut env = match jvm.attach_current_thread_as_daemon() {
             Ok(e) => e,
             Err(_) => return,
         };

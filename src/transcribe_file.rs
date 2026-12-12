@@ -82,6 +82,9 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_TranscribeFileActivity_
 
     // Load engine in background
     std::thread::spawn(move || {
+        // This clone may be the last GlobalRef if the screen is closed while
+        // the load is still running; stay attached for the thread's lifetime.
+        let _env = vm_arc.attach_current_thread_as_daemon();
         let _ = engine::ensure_loaded_from_thread(&vm_arc, &target_ref);
     });
 }

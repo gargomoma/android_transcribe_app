@@ -110,6 +110,8 @@ pub unsafe extern "system" fn Java_dev_notune_transcribe_VoiceRecognitionService
     };
 
     std::thread::spawn(move || {
+        // The warm-up thread owns the only GlobalRef to the service.
+        let _env = jvm.attach_current_thread_as_daemon();
         let _ = engine::ensure_loaded_from_thread(&jvm, &target_ref);
     });
 }
@@ -286,6 +288,8 @@ fn audio_callback(shared: &Arc<Endpoint>, data: &[f32]) {
 }
 
 fn endpoint_monitor(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
+    // This thread may hold the last reference to `shared.target` at shutdown.
+    let _env = shared.jvm.attach_current_thread_as_daemon();
     loop {
         std::thread::sleep(Duration::from_millis(100));
 
@@ -327,7 +331,7 @@ fn finalize(shared: Arc<Endpoint>, stream: Arc<Mutex<Option<SendStream>>>) {
     let buffer = shared.audio_buffer.lock().unwrap().clone();
     let speech = shared.endpointer.lock().unwrap().speech_started();
 
-    let mut env = match shared.jvm.attach_current_thread() {
+    let mut env = match shared.jvm.attach_current_thread_as_daemon() {
         Ok(e) => e,
         Err(_) => return,
     };

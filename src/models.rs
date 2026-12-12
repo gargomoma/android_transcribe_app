@@ -20,6 +20,9 @@ fn spawn_reload(env: JNIEnv, activity: JObject) {
         Err(_) => return,
     };
     std::thread::spawn(move || {
+        // The reload thread owns the only GlobalRef to the activity; keep it
+        // attached so dropping that ref does not warn on a detached thread.
+        let _env = vm.attach_current_thread_as_daemon();
         engine::reset();
         let _ = engine::ensure_loaded_from_thread(&vm, &activity_ref);
     });
