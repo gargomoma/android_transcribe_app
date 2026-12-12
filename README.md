@@ -146,6 +146,8 @@ export KEY_PASS=yourpassword
 export STORE_PASS=yourpassword
 ```
 
+If no `release.keystore` is present, release builds are signed with the debug keystore instead, so the app still builds and installs without any secrets (the CI workflow does this when `KEYSTORE_BASE64` is unset). Such an APK cannot be upgraded in place to one signed with a different key.
+
 ### Model Assets
 
 The built-in Parakeet TDT GGUF model (~485 MB) is automatically downloaded from HuggingFace during the first `standard` build via a Gradle task. The checksum is verified with SHA-256. No manual download is needed. `fdroid` builds never download it.

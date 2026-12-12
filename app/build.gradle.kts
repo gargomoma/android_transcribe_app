@@ -5,6 +5,11 @@ plugins {
     id("com.android.application")
 }
 
+// Release signing is optional so the app can be built without any secrets.
+// CI decodes this file from KEYSTORE_BASE64; if it is absent the release build
+// falls back to the debug keystore (see buildTypes below).
+val releaseKeystore = rootProject.file("release.keystore")
+
 // ABIs to build native code for. Releases ship arm64 only; pass e.g.
 // -PtargetAbis=x86_64 (comma-separated) to run on an x86_64 emulator.
 val targetAbis = (project.findProperty("targetAbis") as String? ?: "arm64-v8a")
@@ -40,12 +45,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val ksFile = rootProject.file("release.keystore")
-            if (ksFile.exists()) {
-                storeFile = ksFile
-                storePassword = System.getenv("STORE_PASS") ?: "password"
-                keyAlias = System.getenv("KEY_ALIAS") ?: "release"
-                keyPassword = System.getenv("KEY_PASS") ?: "password"
+            if (releaseKeystore.exists()) {
+                storeFile = releaseKeystore
+                // Blank env vars (e.g. an unset CI secret) fall back to defaults.
+                storePassword = System.getenv("STORE_PASS")?.takeIf { it.isNotBlank() } ?: "password"
+                keyAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "release"
+                keyPassword = System.getenv("KEY_PASS")?.takeIf { it.isNotBlank() } ?: "password"
             }
         }
     }
@@ -57,7 +62,16 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Sign with release.keystore when present; otherwise fall back to the
+            // debug keystore so a fork without signing secrets still produces an
+            // installable APK. A debug-signed build cannot be upgraded in place
+            // to one signed with a different key, and vice versa.
+            signingConfig = if (releaseKeystore.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                logger.lifecycle("release.keystore not found: release builds will use the debug keystore.")
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
