@@ -564,6 +564,9 @@ public class RustInputMethodService extends InputMethodService {
                 }
                 return;
             }
+
+            TranscriptionHistory.get(this).insert(text, TranscriptionHistory.SOURCE_IME);
+
             String committed = text + " ";
             InputConnection ic = getCurrentInputConnection();
             if (inputActive && ic != null) {

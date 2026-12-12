@@ -181,6 +181,8 @@ public class VoiceRecognitionService extends RecognitionService {
 
         public void onResults(String text) {
             post(cb -> {
+                TranscriptionHistory.get(VoiceRecognitionService.this)
+                        .insert(text, TranscriptionHistory.SOURCE_SERVICE);
                 ArrayList<String> hypotheses = new ArrayList<>();
                 hypotheses.add(text);
                 Bundle bundle = new Bundle();

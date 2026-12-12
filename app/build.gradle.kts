@@ -66,6 +66,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
     // Source sets — the Rust-built .so files land in jniLibs via cargo-ndk
     sourceSets {
         getByName("main") {
@@ -114,6 +120,10 @@ dependencies {
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22")
         implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22")
     }
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.12.2")
+    testImplementation("androidx.test:core:1.5.0")
 }
 
 // ---------------------------------------------------------------------------
@@ -161,14 +171,24 @@ val cargoNdkBuild by tasks.registering(Exec::class) {
     // NDK it expects; builds must come out the same everywhere (F-Droid).
     doLast {
         val ndkPath = environment["ANDROID_NDK_HOME"] as String
+        // The NDK host tools live under a per-OS prebuilt directory. Pick it
+        // from the build host instead of hard-coding linux-x86_64, so Windows
+        // and macOS builds can package the native libraries too.
+        val os = System.getProperty("os.name").lowercase()
+        val hostTag = when {
+            os.contains("windows") -> "windows-x86_64"
+            os.contains("mac") -> "darwin-x86_64"
+            else -> "linux-x86_64"
+        }
+        val exeSuffix = if (os.contains("windows")) ".exe" else ""
         val triples = mapOf("arm64-v8a" to "aarch64-linux-android", "x86_64" to "x86_64-linux-android")
-        val llvmStrip = file("$ndkPath/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip")
+        val llvmStrip = file("$ndkPath/toolchains/llvm/prebuilt/$hostTag/bin/llvm-strip$exeSuffix")
         if (!llvmStrip.exists()) {
             throw GradleException("llvm-strip not found in NDK at: ${llvmStrip.absolutePath}")
         }
         targetAbis.forEach { abi ->
             val triple = triples[abi] ?: throw GradleException("Unsupported ABI: $abi")
-            val libcpp = file("$ndkPath/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/$triple/libc++_shared.so")
+            val libcpp = file("$ndkPath/toolchains/llvm/prebuilt/$hostTag/sysroot/usr/lib/$triple/libc++_shared.so")
             if (!libcpp.exists()) {
                 throw GradleException("libc++_shared.so not found in NDK at: ${libcpp.absolutePath}")
             }

@@ -183,6 +183,7 @@ public class RecognizeActivity extends AppCompatActivity {
                 return;
             }
 
+            TranscriptionHistory.get(this).insert(text, TranscriptionHistory.SOURCE_POPUP);
             deliverResult(text.trim());
         });
     }
