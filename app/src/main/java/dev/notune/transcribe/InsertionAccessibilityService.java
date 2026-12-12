@@ -808,7 +808,15 @@ public class InsertionAccessibilityService extends AccessibilityService implemen
                 // Best path (Android 13+): type into the field through an input
                 // connection, like a keyboard. The app places the text at its
                 // real cursor, knows its own hint, and no clipboard is involved.
-                if (commitViaInputConnection(text)) {
+                boolean viaInputConnection = false;
+                try {
+                    viaInputConnection = commitViaInputConnection(focused, text);
+                } catch (Exception e) {
+                    // A dead or stale connection must not abort the insertion:
+                    // fall through to the node-targeted tiers below.
+                    Log.w(TAG, "input connection insert failed", e);
+                }
+                if (viaInputConnection) {
                     Log.i(TAG, "inserted with input connection");
                     // A stale connection (keyboard just closed) can take the
                     // text without it landing: check, and paste if needed.
@@ -841,10 +849,21 @@ public class InsertionAccessibilityService extends AccessibilityService implemen
      * needs flagInputMethodEditor), adding a space when it would otherwise glue
      * onto the previous word. Returns false when no connection is available.
      */
-    private boolean commitViaInputConnection(String dictation) {
+    private boolean commitViaInputConnection(AccessibilityNodeInfo focused, String dictation) {
         if (Build.VERSION.SDK_INT < 33) return false;
         android.accessibilityservice.InputMethod im = getInputMethod();
         if (im == null) return false;
+        // The accessibility input connection can still belong to the previous
+        // editor for a moment: the system re-binds it on client switches
+        // without a matching unbind. Only type through it when it targets the
+        // field we inspected; otherwise use the node-targeted tiers.
+        android.view.inputmethod.EditorInfo info = im.getCurrentInputEditorInfo();
+        CharSequence pkg = focused.getPackageName();
+        if (info == null || info.packageName == null || pkg == null
+                || !pkg.toString().equals(info.packageName)) {
+            Log.i(TAG, "input connection targets another client; using node tier");
+            return false;
+        }
         android.accessibilityservice.InputMethod.AccessibilityInputConnection ic =
                 im.getCurrentInputConnection();
         if (ic == null) return false;
